@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Personal AI Brain V1.1 Memory Gateway Tool Contract",
+  "version": "1.1.0",
+  "tools": [
+    {
+      "name": "memory_get",
+      "gateway_action": "memory.get",
+      "read_only": true,
+      "description": "按最小权限读取 Personal AI Brain 中指定的单篇记忆文件（禁止路径穿越与通配批量导出）。",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "description": "相对于 brain/ 目录的 Markdown 路径，例如 me.md 或 facts.md" },
+          "task_grant": { "type": "string", "description": "可选：用户针对具体任务签发的 L2 临时授权令牌" },
+          "task_id": { "type": "string", "description": "可选：使用 L2 令牌时必须提供与之绑定的 task_id" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "memory_search",
+      "gateway_action": "memory.search",
+      "read_only": true,
+      "description": "在当前调用身份已授权的记忆范围内执行关键词检索（自动隔离未授权 L1/L2 文件）。",
+      "inputSchema": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "description": "检索关键词" },
+          "max_results": { "type": "integer", "minimum": 1, "maximum": 20, "default": 10 },
+          "task_grant": { "type": "string", "description": "可选：L2 临时授权令牌" },
+          "task_id": { "type": "string", "description": "可选：绑定 L2 令牌的 task_id" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "memory_context",
+      "gateway_action": "memory.context",
+      "read_only": true,
+      "description": "根据当前任务描述按最小权限生成裁剪后的最小上下文，避免导出完整记忆。",
+      "inputSchema": {
+        "type": "object",
+        "required": ["task_description"],
+        "properties": {
+          "task_description": { "type": "string", "minLength": 1, "description": "当前任务简介" },
+          "task_type": {
+            "type": "string",
+            "enum": ["general", "career", "product", "decision", "writing", "finance_review"],
+            "default": "general"
+          },
+          "max_chars": { "type": "integer", "minimum": 400, "maximum": 6000, "default": 3200 },
+          "task_grant": { "type": "string", "description": "可选：针对具体任务的 L2 授权令牌" },
+          "task_id": { "type": "string", "description": "可选：绑定 L2 令牌的 task_id" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "memory_propose",
+      "gateway_action": "memory.propose",
+      "read_only": false,
+      "description": "向 brain/proposed/ 提交结构化记忆更新建议（必须对目标有读取权，不会修改核心记忆，必须经管理员双因子审批）。",
+      "inputSchema": {
+        "type": "object",
+        "required": ["target_path", "operation", "content", "summary", "rationale"],
+        "properties": {
+          "target_path": { "type": "string", "description": "拟更新的核心记忆相对路径，例如 facts.md 或 inbox.md" },
+          "operation": { "type": "string", "enum": ["append_section", "replace_text"] },
+          "content": { "type": "string", "description": "待追加或替换的新内容（非空、非仅标题、禁止包含 L3 凭据）" },
+          "find_text": { "type": "string", "description": "仅当 operation=replace_text 时必填，用于精确匹配旧文本" },
+          "summary": { "type": "string", "description": "简短变更摘要" },
+          "rationale": { "type": "string", "description": "变更理由与依据" },
+          "source": { "type": "string", "description": "可追溯信息来源" },
+          "classification": {
+            "type": "string",
+            "enum": ["confirmed_fact", "user_goal", "inference", "unconfirmed_item"],
+            "default": "unconfirmed_item"
+          },
+          "sensitivity": { "type": "string", "enum": ["L0", "L1", "L2"], "default": "L1" },
+          "task_grant": { "type": "string" },
+          "task_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "memory_review",
+      "gateway_action": "memory.review",
+      "read_only": true,
+      "description": "查看当前权限级别内可见的记忆更新建议列表（含 proposal_sha256 与完整性标记）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "conflict", "expired", "invalidated", "all"],
+            "default": "pending"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

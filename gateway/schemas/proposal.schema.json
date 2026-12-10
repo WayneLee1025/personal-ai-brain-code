@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Personal AI Brain V1.1 Memory Update Proposal",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "proposal_sha256",
+    "target_path",
+    "operation",
+    "expected_version",
+    "expected_sha256",
+    "classification",
+    "sensitivity",
+    "summary",
+    "rationale",
+    "source",
+    "proposed_by",
+    "created_at",
+    "expires_at",
+    "status"
+  ],
+  "properties": {
+    "proposal_id": { "type": "string", "minLength": 6 },
+    "proposal_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "target_path": { "type": "string", "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_\\-./]+\\.md$" },
+    "operation": { "type": "string", "enum": ["append_section", "replace_text"] },
+    "expected_version": { "type": "integer", "minimum": 1 },
+    "expected_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "classification": { "type": "string", "enum": ["confirmed_fact", "user_goal", "inference", "unconfirmed_item"] },
+    "sensitivity": { "type": "string", "enum": ["L0", "L1", "L2"] },
+    "summary": { "type": "string", "minLength": 2, "maxLength": 200 },
+    "rationale": { "type": "string", "minLength": 2, "maxLength": 1000 },
+    "source": { "type": "string", "minLength": 2, "maxLength": 200 },
+    "content": { "type": "string", "minLength": 2 },
+    "find_text": { "type": ["string", "null"] },
+    "proposed_by": { "type": "string" },
+    "requires_fact_verification": { "type": "boolean" },
+    "created_at": { "type": "string" },
+    "expires_at": { "type": "string" },
+    "status": { "type": "string", "enum": ["pending", "approved", "rejected", "conflict", "expired", "invalidated"] },
+    "precheck_warnings": { "type": "array", "items": { "type": "string" } },
+    "review": {
+      "type": ["object", "null"],
+      "properties": {
+        "decision": { "type": "string", "enum": ["approve", "reject"] },
+        "reviewer": { "type": "string" },
+        "note": { "type": "string" },
+        "reviewed_at": { "type": "string" },
+        "proposal_sha256": { "type": "string" },
+        "applied_sha256": { "type": ["string", "null"] },
+        "new_version": { "type": ["integer", "null"] }
+      }
+    }
+  }
+}

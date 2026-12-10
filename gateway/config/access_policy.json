@@ -1,0 +1,156 @@
+{
+  "policy_version": "1.1.0",
+  "admin_auth_mode": "passphrase_plus_tty_challenge",
+  "sensitivity_levels": {
+    "L0": {
+      "rank": 0,
+      "label": "普通偏好与协作规则",
+      "default_shareable": true
+    },
+    "L1": {
+      "rank": 1,
+      "label": "个人目标、职业规划与一般项目背景",
+      "default_shareable": false,
+      "requires_task_authorization": true
+    },
+    "L2": {
+      "rank": 2,
+      "label": "私人财务、家庭与敏感个人经历（缺失分级时 Fail-Closed 默认此级）",
+      "default_shareable": false,
+      "requires_explicit_task_grant": true,
+      "disallow_cloud_transport": true
+    },
+    "L3": {
+      "rank": 3,
+      "label": "密码、银行卡凭据、API Key、访问令牌",
+      "prohibited_in_memory": true
+    }
+  },
+  "limits": {
+    "max_context_chars": 6000,
+    "max_context_files": 5,
+    "max_search_results": 20,
+    "max_mcp_frame_bytes": 1048576,
+    "disallow_bulk_export": true
+  },
+  "callers": {
+    "admin": {
+      "description": "本机管理员。高权限 CLI 操作按策略进行独立口令与交互确认。",
+      "max_level": "L2",
+      "cloud_transport": false,
+      "allow_l2_with_grant": true,
+      "direct_l2_read": true,
+      "requires_dual_factor_cli_auth": true,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context",
+        "memory.propose",
+        "memory.review",
+        "memory.approve",
+        "memory.governance",
+        "memory.grant_l2",
+        "memory.revoke_l2",
+        "memory.backup",
+        "memory.restore",
+        "memory.manifest",
+        "memory.verify_audit"
+      ]
+    },
+    "codex": {
+      "description": "本机 Codex MCP 客户端（默认只读 L0/L1，可提交更新建议，禁止直写与审批，默认拒绝 L2）",
+      "max_level": "L1",
+      "cloud_transport": false,
+      "allow_l2_with_grant": true,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context",
+        "memory.propose",
+        "memory.review"
+      ]
+    },
+    "codex_readonly": {
+      "description": "本机 Codex 严格只读档（仅允许 L0/L1 读取，不开放 propose）",
+      "max_level": "L1",
+      "cloud_transport": false,
+      "allow_l2_with_grant": false,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context"
+      ]
+    },
+    "gemini": {
+      "description": "本机 Gemini / Antigravity 客户端（L0/L1 受控读取 + 提交建议，默认拒绝 L2，禁止审批）",
+      "max_level": "L1",
+      "cloud_transport": false,
+      "allow_l2_with_grant": true,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context",
+        "memory.propose",
+        "memory.review"
+      ]
+    },
+    "gemini_readonly": {
+      "description": "本机 Google Antigravity / Gemini 严格只读档（仅允许 L0/L1 读取，不开放 propose/review，默认拒绝 L2）",
+      "max_level": "L1",
+      "cloud_transport": false,
+      "allow_l2_with_grant": false,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context"
+      ]
+    },
+    "chatgpt": {
+      "description": "ChatGPT 受控最小上下文导出或未来官方连接器（标记为云端传输，永久禁止 L2）",
+      "max_level": "L1",
+      "cloud_transport": true,
+      "allow_l2_with_grant": false,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context",
+        "memory.propose"
+      ]
+    },
+    "oneself": {
+      "description": "ONESELF / Multi-Model Workbench 统一调度适配层（L0/L1 默认只读，支持任务绑定 L2 令牌与提案）",
+      "max_level": "L1",
+      "cloud_transport": false,
+      "allow_l2_with_grant": true,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context",
+        "memory.propose",
+        "memory.review"
+      ]
+    },
+    "readonly_l0": {
+      "description": "最小权限只读身份（仅允许读取 L0，禁止 L1/L2 与任何提议）",
+      "max_level": "L0",
+      "cloud_transport": true,
+      "allow_l2_with_grant": false,
+      "direct_l2_read": false,
+      "allowed_actions": [
+        "memory.get",
+        "memory.search",
+        "memory.context"
+      ]
+    }
+  },
+  "read_projection": {
+    "restricted_fact_ids": [],
+    "finance_review_document": "private/finance-review.md"
+  }
+}

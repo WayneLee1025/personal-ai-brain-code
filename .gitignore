@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+/brain/
+/audit/
+/backups/
+/gateway/config/admin_auth.json
+*.pem
+*.p12
