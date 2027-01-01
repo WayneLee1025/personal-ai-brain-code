@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,7 @@ from bootstrap_demo import (
 )
 from engine import MemoryGateway
 from governance import MemoryGovernance
+from mcp_server import BrainMCPServer
 from security import ValidationError
 
 
@@ -26,15 +28,20 @@ def call(name, args):
     return {"method": "tools/call", "params": {"name": name, "arguments": args}}
 
 
-def request_batch(root, caller, commands):
+def request_batch(root, caller, commands, *, allow_propose=False):
     requests = [
         dict(command, id=index, jsonrpc="2.0")
         for index, command in enumerate(commands, 1)
     ]
     encoded = "\n".join(json.dumps(request, ensure_ascii=False) for request in requests) + "\n"
     env = dict(os.environ, BRAIN_AUDIT_DIR=str(root / "audit"))
+    cmd = [sys.executable, "-I", "-B", str(ROOT / "gateway/src/mcp_server.py"), "--root", str(root)]
+    if caller is not None:
+        cmd.extend(["--caller", caller])
+    if allow_propose:
+        cmd.append("--allow-propose")
     proc = subprocess.run(
-        [sys.executable, "-I", "-B", str(ROOT / "gateway/src/mcp_server.py"), "--root", str(root), "--caller", caller],
+        cmd,
         input=encoded, encoding="utf-8", capture_output=True, cwd=root, env=env, check=True, timeout=20,
     )
     responses = {obj["id"]: obj for obj in map(json.loads, proc.stdout.splitlines())}
@@ -57,6 +64,58 @@ class ReleaseTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="pab-release-test-")
         self.addCleanup(temporary.cleanup)
         self.root = create_demo(Path(temporary.name) / "demo")
+        self.enterContext(patch.dict(os.environ, BRAIN_AUDIT_DIR=str(self.root / "audit")))
+
+    def test_mcp_requires_explicit_nonempty_root(self):
+        for flags in ([], ["--root", ""], ["--root", "  "]):
+            with self.subTest(flags=flags):
+                proc = subprocess.run(
+                    [sys.executable, "-I", "-B", str(ROOT / "gateway/src/mcp_server.py"), *flags],
+                    cwd=self.root, input="", encoding="utf-8", capture_output=True, timeout=10,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("--root", proc.stderr)
+                self.assertEqual(proc.stdout, "")
+        self.assertFalse((self.root / "audit").exists())
+        self.assertFalse((self.root / "brain/proposed").exists())
+
+    def test_default_profile_and_explicit_opt_ins(self):
+        before = content_hashes(self.root)
+        reads = {"memory_get", "memory_search", "memory_context"}
+        review = reads | {"memory_review"}
+        for caller, allow, expected in (
+            (None, False, reads),
+            (None, True, reads),
+            ("codex_readonly", True, reads),
+            ("codex", False, review),
+            ("codex", True, review | {"memory_propose"}),
+        ):
+            with self.subTest(caller=caller, allow=allow):
+                catalog, profile, proposals, submission = request_batch(self.root, caller, [
+                    {"method": "tools/list"},
+                    call("memory_get", {"path": "me.md"}),
+                    call("memory_review", {}),
+                    call("memory_propose", {
+                        "target_path": "me.md", "operation": "append_section",
+                        "content": "Synthetic sensor note.", "summary": "Demo note",
+                        "rationale": "Check proposal staging",
+                    }),
+                ], allow_propose=allow)
+                self.assertEqual({tool["name"] for tool in catalog["tools"]}, expected)
+                self.assertIn(PUBLIC_MARKER, payload(profile)["data"]["content"])
+                if "memory_review" in expected:
+                    self.assertTrue(payload(proposals)["ok"])
+                else:
+                    self.assertEqual(payload(proposals)["code"], "ACCESS_DENIED")
+                if "memory_propose" in expected:
+                    self.assertEqual(payload(submission)["data"]["status"], "pending")
+                else:
+                    self.assertEqual(payload(submission)["code"], "ACCESS_DENIED")
+                self.assertEqual(content_hashes(self.root), before)
+
+    def test_python_adapter_uses_same_readonly_default(self):
+        server = BrainMCPServer(self.root)
+        self.assertEqual(server.caller, "codex_readonly")
 
     def test_readonly_catalog_projection_and_pending_rows(self):
         before = content_hashes(self.root)
