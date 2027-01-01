@@ -11,6 +11,10 @@ python -B examples/bootstrap_demo.py --root ../brain-demo
 python -B gateway/src/mcp_server.py --root ../brain-demo --caller codex_readonly
 ```
 
+升级现有 MCP 客户端时，请先检查启动参数。缺少 `--root` 或传入空白值时，服务会在初始化前退出。请将它指向仓库外的运行目录。
+
+省略 `--caller` 时，STDIO 服务和 Python 适配器均使用 `codex_readonly`。若原配置依赖 `memory_review`，经授权后显式传入 `--caller codex`。提交建议还需 `--allow-propose`。单独传入该开关不会扩大只读身份的权限。以上说明适用于随附策略，管理 CLI 的默认值保持原样。
+
 在独立终端运行回归。
 
 ```text

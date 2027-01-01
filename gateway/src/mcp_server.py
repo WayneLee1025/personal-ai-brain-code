@@ -25,6 +25,7 @@ from engine import UNIFORM_ACCESS_DENIED, MemoryGateway
 from security import GatewayError
 
 MAX_MESSAGE_BYTES = 1_048_576  # 1 MB hard frame limit (F13)
+DEFAULT_CALLER = "codex_readonly"
 
 SERVER_INFO = {
     "name": "personal-ai-brain",
@@ -63,7 +64,7 @@ class FrameError(Exception):
 class BrainMCPServer:
     """Thin hardened STDIO JSON-RPC 2.0 MCP adapter wrapping MemoryGateway."""
 
-    def __init__(self, root_dir: Path, caller: str = "codex", allow_propose: bool = False) -> None:
+    def __init__(self, root_dir: Path, caller: str = DEFAULT_CALLER, allow_propose: bool = False) -> None:
         self.gateway = MemoryGateway(root_dir)
         self.caller = caller
         self.allow_propose = allow_propose
@@ -379,10 +380,12 @@ def _write_message(stream: Any, payload: Dict[str, Any], mode: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Personal AI Brain V1.1 Hardened MCP STDIO Server")
-    parser.add_argument("--root", default=str(Path(__file__).resolve().parents[2]), help="Personal AI Brain root directory")
-    parser.add_argument("--caller", default="codex", help="Caller profile name in access_policy.json")
-    parser.add_argument("--allow-propose", action="store_true", help="Expose memory_propose in addition to read-only tools")
+    parser.add_argument("--root", required=True, help="Explicit Personal AI Brain data directory")
+    parser.add_argument("--caller", default=DEFAULT_CALLER, help="Policy profile (default: %(default)s)")
+    parser.add_argument("--allow-propose", action="store_true", help="Expose memory_propose only if the caller policy allows it")
     args = parser.parse_args()
+    if not args.root.strip():
+        parser.error("--root must be a non-empty data directory")
 
     try:
         server = BrainMCPServer(root_dir=Path(args.root), caller=args.caller, allow_propose=args.allow_propose)
